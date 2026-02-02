@@ -1,0 +1,395 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Be My Valentine? 💘</title>
+
+  <style>
+    :root{
+      --card: rgba(255,255,255,0.84);
+      --text: #222;
+      --yes: #22c55e;
+      --no: #ef4444;
+      --shadow: 0 20px 60px rgba(0,0,0,0.18);
+      --radius: 22px;
+
+      --overlay: rgba(0,0,0,0.45);
+      --blur: 7px;
+
+      /* Collage tuning for ~20 photos */
+      --tile: 170px;         /* tile size */
+      --gap: 8px;            /* spacing */
+      --scrollSpeed: 65s;    /* higher = slower */
+    }
+
+    *{ box-sizing:border-box; }
+    body{
+      margin:0;
+      min-height:100vh;
+      display:grid;
+      place-items:center;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
+      color: var(--text);
+      overflow:hidden;
+      background:#000;
+    }
+
+    /* ---------- Scrolling collage background ---------- */
+    .bg{
+      position:fixed;
+      inset:0;
+      z-index:-10;
+      overflow:hidden;
+      background:#000;
+    }
+
+    /* Two identical walls stacked vertically => seamless loop */
+    .bg-track{
+      position:absolute;
+      inset:0;
+      will-change: transform;
+      animation: scrollDown var(--scrollSpeed) linear infinite;
+      transform: translate3d(0,0,0);
+    }
+
+    @keyframes scrollDown{
+      0%   { transform: translateY(0); }
+      100% { transform: translateY(-50%); }
+    }
+
+    .wall{
+      width:100%;
+      display:grid;
+      grid-template-columns: repeat(auto-fill, minmax(var(--tile), 1fr));
+      grid-auto-rows: var(--tile);
+      gap: var(--gap);
+      padding: var(--gap);
+    }
+
+    .wall img{
+      width:100%;
+      height:100%;
+      object-fit: cover;
+      border-radius: 14px;
+      filter: saturate(1.05);
+      display:block;
+      backface-visibility:hidden;
+      transform: translateZ(0);
+    }
+
+    /* Make some tiles larger for variety */
+    .wall img:nth-child(9n){
+      grid-column: span 2;
+      grid-row: span 2;
+    }
+
+    /* Dark overlay only (NO blur) */
+    .bg-overlay{
+      position:absolute;
+      inset:0;
+      background: var(--overlay);
+      z-index: 5;
+      pointer-events:none;
+    }
+
+    /* ---------- Main card ---------- */
+    .card{
+      position: relative;
+      width: min(680px, calc(100vw - 28px));
+      background: var(--card);
+      border: 1px solid rgba(255,255,255,0.65);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 34px 24px;
+      text-align: center;
+    }
+
+    h1{
+      margin:0 0 10px;
+      font-size: clamp(28px, 3.2vw, 44px);
+      letter-spacing:-0.02em;
+    }
+
+    p{
+      margin:0 0 22px;
+      font-size: clamp(16px, 1.5vw, 18px);
+      opacity:0.92;
+    }
+
+    .buttons{
+      position: relative;
+      display:flex;
+      gap:14px;
+      justify-content:center;
+      flex-wrap:wrap;
+      margin-top: 8px;
+      min-height: 76px; /* room for No to run */
+    }
+
+    button{
+      border:none;
+      border-radius:999px;
+      padding: 14px 22px;
+      font-size:18px;
+      font-weight:750;
+      cursor:pointer;
+      transition: transform 0.08s ease, box-shadow 0.2s ease, opacity 0.2s ease;
+      box-shadow: 0 10px 20px rgba(0,0,0,0.12);
+      user-select:none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    button:active{ transform: scale(0.98); }
+
+    #yesBtn{
+      background: linear-gradient(180deg, #34d399, var(--yes));
+      color:#fff;
+    }
+    #yesBtn:hover{ box-shadow: 0 14px 26px rgba(34,197,94,0.25); }
+
+    #noBtn{
+      background: linear-gradient(180deg, #fb7185, var(--no));
+      color:#fff;
+      position:absolute;
+
+      /* fixed starting position */
+      top: 0;
+      left: 50%;
+      transform: translateX(120px); /* distance from Yes */
+
+      transition: left 0.12s ease, top 0.12s ease;
+    }
+
+    .result{
+      margin-top: 18px;
+      font-size: 18px;
+      font-weight: 700;
+      min-height: 28px;
+    }
+
+    .tiny{
+      margin-top: 10px;
+      font-size: 12px;
+      opacity: 0.65;
+    }
+
+    canvas{
+      position: fixed;
+      inset: 0;
+      pointer-events:none;
+    }
+
+    @media (prefers-reduced-motion: reduce){
+      .bg-track{ animation: none; }
+    }
+
+    /* Slightly smaller tiles on narrow screens */
+    @media (max-width: 520px){
+      :root{ --tile: 140px; --scrollSpeed: 75s; }
+    }
+  </style>
+</head>
+
+<body>
+  <!-- Background collage -->
+  <div class="bg" aria-hidden="true">
+    <div class="bg-track">
+      <div class="wall" id="wallA"></div>
+      <div class="wall" id="wallB"></div>
+    </div>
+    <div class="bg-overlay"></div>
+  </div>
+
+  <canvas id="confetti"></canvas>
+
+  <!-- Foreground card -->
+  <main class="card" role="main">
+    <h1>Quieres ser mi Valentín? 💘</h1>
+    <p>Me haces sentir en las nubes cada vez que te veo a los ojos 💞</p>
+
+    <div class="buttons" id="arena" aria-label="Valentine buttons">
+      <button id="yesBtn" type="button">Si 💖</button>
+      <button id="noBtn" type="button" aria-label="No (nice try)">No 😅</button>
+    </div>
+
+    <div class="result" id="result" aria-live="polite"></div>
+  </main>
+
+  <script>
+    /* ---------- Photo list (20 photos) ----------
+       Name them: photos/01.jpg ... photos/20.jpg
+    */
+    const photos = Array.from({ length: 20 }, (_, i) => {
+      const n = String(i + 1).padStart(2, "0");
+      return `photos/${n}.jpg`;
+    });
+
+    /* ---------- Build scrolling collage ---------- */
+    const wallA = document.getElementById("wallA");
+    const wallB = document.getElementById("wallB");
+
+    function shuffle(arr){
+      // Fisher–Yates
+      for(let i = arr.length - 1; i > 0; i--){
+        const j = Math.floor(Math.random() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+      }
+      return arr;
+    }
+
+    function buildWall(wallEl) {
+      wallEl.innerHTML = "";
+
+      const rootStyles = getComputedStyle(document.documentElement);
+      const tile = parseInt(rootStyles.getPropertyValue("--tile")) || 170;
+      const gap  = parseInt(rootStyles.getPropertyValue("--gap")) || 8;
+
+      const tilesAcross = Math.max(1, Math.floor((window.innerWidth - gap) / (tile + gap)));
+      const tilesDown   = Math.max(1, Math.ceil((window.innerHeight * 1.35) / (tile + gap)));
+      const needed = tilesAcross * tilesDown;
+
+      // Create a long sequence by repeating and shuffling the 20 photos
+      const sequence = [];
+      while(sequence.length < needed){
+        sequence.push(...shuffle([...photos]));
+      }
+
+      for(let i = 0; i < needed; i++){
+        const img = document.createElement("img");
+        img.loading = "eager";
+        img.decoding = "async";
+        img.alt = "";
+        img.src = sequence[i];
+        wallEl.appendChild(img);
+      }
+    }
+
+    function rebuildBackground() {
+      buildWall(wallA);
+      // clone wallA into wallB for seamless loop
+      wallB.innerHTML = wallA.innerHTML;
+    }
+
+    window.addEventListener("load", rebuildBackground);
+
+    window.addEventListener("resize", () => {
+      clearTimeout(window.__bgTimer);
+      window.__bgTimer = setTimeout(rebuildBackground, 150);
+    });
+
+    /* ---------- Pointer tracking (THIS was added; it must be in JS) ---------- */
+    let pointerX = window.innerWidth / 2;
+    let pointerY = window.innerHeight / 2;
+
+    document.addEventListener("pointermove", (e) => {
+      pointerX = e.clientX;
+      pointerY = e.clientY;
+    });
+
+    /* ---------- “No” button runs away ---------- */
+    const arena = document.getElementById("arena");
+    const noBtn = document.getElementById("noBtn");
+    const yesBtn = document.getElementById("yesBtn");
+    const result = document.getElementById("result");
+    const PADDING = 8;
+
+    function clamp(v, min, max){ return Math.max(min, Math.min(max, v)); }
+
+    function moveNoButton() {
+      const arenaRect = arena.getBoundingClientRect();
+      const btnRect = noBtn.getBoundingClientRect();
+
+      const maxX = arenaRect.width - btnRect.width - PADDING;
+      const maxY = arenaRect.height - btnRect.height - PADDING;
+
+      const MIN_DISTANCE = 180; // bigger = bigger jump away from cursor
+      let x, y, dist = 0;
+      let tries = 0;
+
+      // Try multiple random placements until it's far from the pointer
+      do {
+        x = Math.random() * maxX + PADDING;
+        y = Math.random() * maxY + PADDING;
+
+        const btnCenterX = arenaRect.left + x + btnRect.width / 2;
+        const btnCenterY = arenaRect.top + y + btnRect.height / 2;
+
+        dist = Math.hypot(btnCenterX - pointerX, btnCenterY - pointerY);
+        tries++;
+      } while (dist < MIN_DISTANCE && tries < 30);
+
+      noBtn.style.left = `${clamp(x, PADDING, maxX)}px`;
+      noBtn.style.top  = `${clamp(y, PADDING, maxY)}px`;
+      noBtn.style.transform = "none";
+    }
+
+    noBtn.addEventListener("mouseenter", moveNoButton);
+    noBtn.addEventListener("pointerdown", (e) => { e.preventDefault(); moveNoButton(); });
+    noBtn.addEventListener("click", (e) => { e.preventDefault(); moveNoButton(); });
+
+    /* ---------- YES + confetti ---------- */
+    yesBtn.addEventListener("click", () => {
+      result.textContent = "Wuuu!! 🥳 I can’t wait!!🙈 LOVE YOU ❤️ ";
+      popConfetti();
+      noBtn.style.opacity = "0.55";
+      noBtn.removeEventListener("mouseenter", moveNoButton);
+    });
+
+    const canvas = document.getElementById("confetti");
+    const ctx = canvas.getContext("2d");
+    let pieces = [], animId = null;
+
+    function resizeCanvas(){
+      canvas.width = window.innerWidth * devicePixelRatio;
+      canvas.height = window.innerHeight * devicePixelRatio;
+      ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+    }
+    window.addEventListener("resize", resizeCanvas);
+    resizeCanvas();
+
+    function popConfetti(){
+      pieces = [];
+      const count = 210;
+      for(let i=0;i<count;i++){
+        pieces.push({
+          x: window.innerWidth/2,
+          y: window.innerHeight/2,
+          vx: (Math.random()-0.5)*10,
+          vy: (Math.random()-0.8)*12,
+          g: 0.35 + Math.random()*0.25,
+          r: 3 + Math.random()*4,
+          a: 1,
+          spin: (Math.random()-0.5)*0.2
+        });
+      }
+      if(animId) cancelAnimationFrame(animId);
+      animate();
+    }
+
+    function animate(){
+      ctx.clearRect(0,0,window.innerWidth,window.innerHeight);
+      for(const p of pieces){
+        p.vy += p.g;
+        p.x += p.vx;
+        p.y += p.vy;
+        p.a -= 0.008;
+
+        ctx.save();
+        ctx.globalAlpha = Math.max(p.a,0);
+        ctx.translate(p.x,p.y);
+        ctx.rotate(p.spin*(1-p.a));
+        ctx.beginPath();
+        ctx.arc(0,0,p.r,0,Math.PI*2);
+        ctx.fill();
+        ctx.restore();
+      }
+      pieces = pieces.filter(p => p.a>0 && p.y < window.innerHeight + 30);
+      if(pieces.length) animId = requestAnimationFrame(animate);
+      else { ctx.clearRect(0,0,window.innerWidth,window.innerHeight); animId = null; }
+    }
+  </script>
+</body>
+</html>
+
